@@ -1,0 +1,22 @@
+diff --git a/crates/larp-hle/src/modules/dstorage/store.rs b/crates/larp-hle/src/modules/dstorage/store.rs
+index a02e6f8..e8a1d65 100644
+--- a/crates/larp-hle/src/modules/dstorage/store.rs
++++ b/crates/larp-hle/src/modules/dstorage/store.rs
+@@ -126,6 +126,9 @@ static STORE: OnceLock<Store> = OnceLock::new();
+ /// Keeps decoded results in `dir` (a folder of the cache) across runs. The
+ /// store is read on a thread of its own; until it is, nothing is served.
+ pub(crate) fn open(dir: PathBuf) {
++    // Keep the old decoded cache intact for rollback. Each decoder/format
++    // identity owns its data and index, independently of the PSO cache.
++    let dir = dir.join(format!("decoder-{}", blake3::Hash::from_bytes(identity()).to_hex()));
+     let cap = std::env::var("LARP_DSTORAGE_CACHE_GB")
+         .ok()
+         .and_then(|v| v.parse::<u64>().ok())
+@@ -213,6 +216,7 @@ fn write_all_at(file: &std::fs::File, mut bytes: &[u8], mut at: u64) -> std::io:
+ /// Opens the two files (emptied if another identity made them) and reads
+ /// the index.
+ fn load(store: &Store, dir: &Path) -> std::io::Result<Files> {
++    std::fs::create_dir_all(dir)?;
+     let open = |name: &str| {
+         OpenOptions::new()
+             .read(true)
